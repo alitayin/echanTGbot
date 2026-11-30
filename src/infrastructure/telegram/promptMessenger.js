@@ -8,8 +8,17 @@ function sanitizeOptions(options = {}) {
     return rest;
 }
 
+function shouldKeepMessage(chatId, options) {
+    // Telegram private chat IDs are positive; groups/channels are negative.
+    if (Number(chatId) > 0) {
+        return true;
+    }
+    const keyboard = options?.reply_markup?.inline_keyboard;
+    return Array.isArray(keyboard) && keyboard.length > 0;
+}
+
 async function sendPromptMessage(bot, chatId, text, options = {}) {
-    const delayMs = resolveAutoDeleteDelayMs(options);
+    const delayMs = shouldKeepMessage(chatId, options) ? 0 : resolveAutoDeleteDelayMs(options);
     const safeOptions = sanitizeOptions(options);
     const message = await bot.sendMessage(chatId, text, safeOptions);
     if (message && message.message_id) {
