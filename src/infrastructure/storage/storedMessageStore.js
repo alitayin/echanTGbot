@@ -184,10 +184,13 @@ async function getDueScheduledMessages() {
     }
 }
 
-async function updateScheduledMessageNextTime(key, intervalMs) {
+async function updateScheduledMessageNextTime(key, intervalMs, lastMessageId) {
     try {
         const data = await db.get(key);
         data.nextSendTime = Date.now() + intervalMs;
+        if (lastMessageId !== undefined) {
+            data.lastMessageId = lastMessageId;
+        }
         await db.put(key, data);
         return true;
     } catch (error) {

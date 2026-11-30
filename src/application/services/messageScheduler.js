@@ -47,21 +47,27 @@ class MessageScheduler {
                     const messageType = msgData.messageType || 'text';
                     
                     // Send based on message type
+                    let sent;
                     if (messageType === 'photo' || messageType === 'photo_with_caption') {
                         // Send photo from buffer with optional caption
                         const photoBuffer = Buffer.from(msgData.photo.buffer, 'base64');
-                        await this.bot.sendPhoto(msgData.chatId, photoBuffer, {
+                        sent = await this.bot.sendPhoto(msgData.chatId, photoBuffer, {
                             caption: msgData.messageContent || undefined
                         });
                     } else {
                         // Send text message
-                        await this.bot.sendMessage(msgData.chatId, msgData.messageContent);
+                        sent = await this.bot.sendMessage(msgData.chatId, msgData.messageContent);
                     }
                     
                     console.log(`✅ Sent scheduled message (${messageType}): "${msgData.commandName}" to chat ${msgData.chatId}`);
                     
                     // Update next send time (repeat the message)
-                    await updateScheduledMessageNextTime(msgData.key, msgData.intervalMs);
+                    await updateScheduledMessageNextTime(msgData.key, msgData.intervalMs, sent?.message_id);
+
+                    // Remove the previous occurrence so only the latest one stays in the chat
+                    if (msgData.lastMessageId && sent?.message_id) {
+                        await this.bot.deleteMessage(msgData.chatId, msgData.lastMessageId).catch(() => {});
+                    }
                     console.log(`🔄 Next send in ${msgData.intervalMs / 1000}s`);
                 } catch (error) {
                     console.error(`Failed to send scheduled message "${msgData.commandName}":`, error.message);
