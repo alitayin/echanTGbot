@@ -78,7 +78,7 @@ describe('GithubVersionChecker.check()', () => {
         expect(bot.sendMessage).toHaveBeenCalledOnce();
         const [, message] = bot.sendMessage.mock.calls[0];
         expect(message).toContain('v99.0.0');
-        expect(message).toContain('github.com/alitayin/echanTGbot');
+        expect(message).toContain('github.com/Kronkmeister/echanTGbot');
     });
 
     it('does NOT send a notification when remote version equals local', async () => {
@@ -193,7 +193,7 @@ describe('GithubVersionChecker commit checks', () => {
             data: {
                 sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
                 commit: { message: 'fix: repair spam workflow\n\nDetails' },
-                html_url: 'https://github.com/alitayin/echanTGbot/commit/bbbbbbb',
+                html_url: 'https://github.com/Kronkmeister/echanTGbot/commit/bbbbbbb',
             },
         });
         const checker = new GithubVersionChecker(bot, {

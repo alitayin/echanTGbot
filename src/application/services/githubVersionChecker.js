@@ -2,7 +2,7 @@ const axios = require('axios');
 const { execFileSync } = require('child_process');
 const { NOTIFICATION_GROUP_ID } = require('../../../config/config.js');
 
-const REPO_OWNER = 'alitayin';
+const REPO_OWNER = 'Kronkmeister';
 const REPO_NAME = 'echanTGbot';
 const REMOTE_PACKAGE_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/main/package.json`;
 const REMOTE_COMMIT_URL = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/commits/main`;
