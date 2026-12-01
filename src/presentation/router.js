@@ -29,6 +29,7 @@ const { handleWhitelistCallback } = require('../application/usecases/whitelistHa
 const { handleMessageCallback } = require('../application/usecases/messageHandler.js');
 const { handleSpamModerationCallback } = require('../application/usecases/spamModerationHandler.js');
 const { recordNewcomerJoin, clearNewcomerJoin } = require('../infrastructure/storage/newcomerTracker.js');
+const { isRecurringMessage } = require('../infrastructure/storage/storedMessageStore.js');
 const {
     isTranslateCommand,
     handleTrustedAutoTranslation,
@@ -104,11 +105,16 @@ function isReplyToStandardBotReply(msg) {
     return standardPrefixes.some(prefix => repliedText.startsWith(prefix));
 }
 
-function shouldHandleRequest(msg) {
+async function shouldHandleRequest(msg) {
     let textContent = msg.text || msg.caption || '';
     const echanRegex = /\bechan\b/i;
 
     if (isReplyToStandardBotReply(msg)) {
+        return false;
+    }
+
+    if (msg.reply_to_message?.from?.username === BOT_USERNAME &&
+        await isRecurringMessage(msg.chat.id, msg.reply_to_message.message_id)) {
         return false;
     }
 
@@ -255,7 +261,7 @@ function registerRoutes(bot) {
     });
 
     onMessage(async (msg) => {
-        if (!shouldHandleRequest(msg)) {
+        if (!(await shouldHandleRequest(msg))) {
             return;
         }
 

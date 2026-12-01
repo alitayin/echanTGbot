@@ -199,6 +199,37 @@ async function updateScheduledMessageNextTime(key, intervalMs, lastMessageId) {
     }
 }
 
+const recurringIdKey = (chatId, messageId) => `recurringmsg:${chatId}:${messageId}`;
+
+async function recordRecurringMessageId(chatId, messageId) {
+    if (chatId == null || messageId == null) return false;
+    try {
+        await db.put(recurringIdKey(chatId, messageId), { createdAt: Date.now() });
+        return true;
+    } catch (error) {
+        console.error('Failed to record recurring message id:', error);
+        return false;
+    }
+}
+
+async function forgetRecurringMessageId(chatId, messageId) {
+    if (chatId == null || messageId == null) return;
+    await db.del(recurringIdKey(chatId, messageId)).catch(() => {});
+}
+
+async function isRecurringMessage(chatId, messageId) {
+    if (chatId == null || messageId == null) return false;
+    try {
+        await db.get(recurringIdKey(chatId, messageId));
+        return true;
+    } catch (error) {
+        if (error.code !== 'LEVEL_NOT_FOUND') {
+            console.error('Failed to check recurring message id:', error);
+        }
+        return false;
+    }
+}
+
 async function deleteScheduledMessage(key) {
     try {
         await db.del(key);
@@ -263,6 +294,9 @@ module.exports = {
     saveScheduledMessage,
     getDueScheduledMessages,
     updateScheduledMessageNextTime,
+    recordRecurringMessageId,
+    forgetRecurringMessageId,
+    isRecurringMessage,
     deleteScheduledMessage,
     deleteScheduledMessageByName,
     getAllScheduledMessages,

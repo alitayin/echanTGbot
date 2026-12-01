@@ -6,6 +6,8 @@ const require = createRequire(import.meta.url);
 const store = vi.hoisted(() => ({
     getDueScheduledMessages: vi.fn(),
     updateScheduledMessageNextTime: vi.fn(),
+    recordRecurringMessageId: vi.fn(),
+    forgetRecurringMessageId: vi.fn().mockResolvedValue(undefined),
     deleteScheduledMessage: vi.fn()
 }));
 
@@ -35,6 +37,8 @@ describe('MessageScheduler', () => {
         await new MessageScheduler(bot).checkAndSendMessages();
         expect(store.updateScheduledMessageNextTime).toHaveBeenCalledWith('k', 1000, 200);
         expect(bot.deleteMessage).toHaveBeenCalledWith(-1, 100);
+        expect(store.recordRecurringMessageId).toHaveBeenCalledWith(-1, 200);
+        expect(store.forgetRecurringMessageId).toHaveBeenCalledWith(-1, 100);
     });
 
     it('does not delete anything on the first send', async () => {

@@ -1,6 +1,8 @@
 const {
     getDueScheduledMessages,
     updateScheduledMessageNextTime,
+    recordRecurringMessageId,
+    forgetRecurringMessageId,
     deleteScheduledMessage
 } = require('../../infrastructure/storage/storedMessageStore.js');
 
@@ -61,12 +63,15 @@ class MessageScheduler {
                     
                     console.log(`✅ Sent scheduled message (${messageType}): "${msgData.commandName}" to chat ${msgData.chatId}`);
                     
+                    await recordRecurringMessageId(msgData.chatId, sent?.message_id);
+
                     // Update next send time (repeat the message)
                     await updateScheduledMessageNextTime(msgData.key, msgData.intervalMs, sent?.message_id);
 
                     // Remove the previous occurrence so only the latest one stays in the chat
                     if (msgData.lastMessageId && sent?.message_id) {
                         await this.bot.deleteMessage(msgData.chatId, msgData.lastMessageId).catch(() => {});
+                        await forgetRecurringMessageId(msgData.chatId, msgData.lastMessageId);
                     }
                     console.log(`🔄 Next send in ${msgData.intervalMs / 1000}s`);
                 } catch (error) {
