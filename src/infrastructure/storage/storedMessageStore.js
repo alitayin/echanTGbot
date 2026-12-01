@@ -225,9 +225,22 @@ async function isRecurringMessage(chatId, messageId) {
     } catch (error) {
         if (error.code !== 'LEVEL_NOT_FOUND') {
             console.error('Failed to check recurring message id:', error);
+            return false;
         }
-        return false;
     }
+    // Messages sent before ids were tracked still have lastMessageId on their schedule entry.
+    try {
+        for await (const [key, value] of db.iterator()) {
+            if (key.startsWith('scheduled:') &&
+                String(value.chatId) === String(chatId) &&
+                String(value.lastMessageId) === String(messageId)) {
+                return true;
+            }
+        }
+    } catch (error) {
+        console.error('Failed to scan scheduled messages:', error);
+    }
+    return false;
 }
 
 async function deleteScheduledMessage(key) {
