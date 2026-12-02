@@ -34,6 +34,11 @@ function stripEmoji(text = '') {
     return text.replace(emojiRegex, '');
 }
 
+/** Remove http(s) and www URLs so link gibberish doesn't skew language checks. */
+function stripUrls(text = '') {
+    return String(text).replace(/(?:https?:\/\/|www\.)\S+/gi, ' ').replace(/\s+/g, ' ').trim();
+}
+
 /** Get the display name for a Telegram user object. */
 function getUserDisplayName(user) {
     const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim();
@@ -96,6 +101,7 @@ module.exports = {
     matchesAnyKeywordWordBoundary,
     simpleStem,
     stripEmoji,
+    stripUrls,
     getUserDisplayName,
     extractUsername,
     getTextContent,

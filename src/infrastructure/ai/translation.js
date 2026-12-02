@@ -1,15 +1,20 @@
 const EchanApiClient = require('./echanApi.js');
 const { API_KEY, API_ENDPOINT, TARGET_GROUP_IDS } = require('../../../config/config.js');
+const { stripUrls } = require('../../domain/utils/text.js');
 const { recordTranslationLink } = require('../storage/translationLinkStore.js');
 
+const ALREADY_ENGLISH = 'ALREADY_ENGLISH';
 const client = new EchanApiClient(API_KEY, API_ENDPOINT);
 
-async function translateText(text, targetLanguage, userId) {
+async function translateText(text, targetLanguage, userId, { skipIfEnglish = false } = {}) {
   const language = String(targetLanguage || 'English').trim() || 'English';
   const query = String(text || '').trim();
   if (!query) return '';
 
-  const translationQuery = `Translate the following text to ${language}. Output only the translation:\n\n${query}`;
+  const skipRule = skipIfEnglish
+    ? ` If the text is already in ${language}, output exactly ${ALREADY_ENGLISH} and nothing else.`
+    : '';
+  const translationQuery = `Translate the following text to ${language}. Output only the translation.${skipRule}\n\n${query}`;
   const data = await client.sendTextRequest(translationQuery, userId, '');
   return String(data?.answer || '').trim();
 }
@@ -22,15 +27,17 @@ async function translateToEnglishIfTargetGroup(msg, bot) {
   
   // Strip URLs and ignore if nothing meaningful is left
   const raw = (msg.text || msg.caption || '').trim();
-  const stripped = raw.replace(/https?:\/\/\S+/g, '').trim();
+  const stripped = stripUrls(raw);
   if (!stripped || stripped.length < 5) {
     return false;
   }
 
 
   try {
-    const translatedText = await translateText(stripped, 'English', msg.from.id);
-    if (!translatedText) return false;
+    const translatedText = await translateText(stripped, 'English', msg.from.id, { skipIfEnglish: true });
+    if (!translatedText || translatedText.toUpperCase().replace(/[^A-Z_]/g, '') === ALREADY_ENGLISH) {
+      return false;
+    }
     const sent = await bot.sendMessage(msg.chat.id, `🔄 Translation: ${translatedText}`, {
       reply_to_message_id: msg.message_id,
     });
