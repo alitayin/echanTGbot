@@ -7,6 +7,14 @@ const { startWeeklyExportScheduler } = require('../application/services/dataExpo
 const { GithubVersionChecker } = require('../application/services/githubVersionChecker.js');
 const { getProtectionState } = require('../infrastructure/storage/protectionState.js');
 
+// Telegram's default update types plus message_reaction, which must be requested explicitly
+const ALLOWED_UPDATES = [
+    'message', 'edited_message', 'channel_post', 'edited_channel_post',
+    'inline_query', 'chosen_inline_result', 'callback_query',
+    'shipping_query', 'pre_checkout_query', 'poll', 'poll_answer',
+    'my_chat_member', 'chat_join_request', 'message_reaction',
+];
+
 async function createBotApp() {
     // Start with polling off so we can flush pending updates first
     const bot = new TelegramBot(TELEGRAM_TOKEN, { polling: false });
@@ -18,7 +26,7 @@ async function createBotApp() {
         let totalDropped = 0;
         let offset = undefined;
         while (true) {
-            const params = { timeout: 0, limit: 100 };
+            const params = { timeout: 0, limit: 100, allowed_updates: ALLOWED_UPDATES };
             if (offset !== undefined) params.offset = offset;
             const pending = await bot.getUpdates(params);
             if (pending.length === 0) break;
@@ -37,6 +45,7 @@ async function createBotApp() {
     }
 
     // Now start polling for new updates only
+    bot.options.polling = { params: { allowed_updates: ALLOWED_UPDATES } };
     bot.startPolling();
 
     registerRoutes(bot);

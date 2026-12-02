@@ -23,7 +23,7 @@ const { processNewMemberUsername } = require('../application/usecases/newMemberU
 const { sendPromptMessage } = require('../infrastructure/telegram/promptMessenger.js');
 const { handleChronikCommand } = require('../application/usecases/chronikHandler.js');
 const { handleFloodShieldJoins } = require('../application/usecases/floodShieldHandler.js');
-const { handleMissionCompletion } = require('../application/usecases/missionHandler.js');
+const { handleMissionCompletion, handleMissionReaction } = require('../application/usecases/missionHandler.js');
 const { handleStoredMessageCommand } = require('../application/usecases/messageHandler.js');
 const { handleWhitelistCallback } = require('../application/usecases/whitelistHandler.js');
 const { handleMessageCallback } = require('../application/usecases/messageHandler.js');
@@ -234,6 +234,15 @@ function registerRoutes(bot) {
             }
         } catch (error) {
             console.error('Failed to handle stored message command:', error);
+        }
+    });
+
+    bot.on('message_reaction', async (reaction) => {
+        if (LIMITED_MODE) return;
+        try {
+            await handleMissionReaction(reaction, bot);
+        } catch (error) {
+            console.error('Failed to process mission reaction:', error);
         }
     });
 
