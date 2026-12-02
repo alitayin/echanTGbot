@@ -1,7 +1,7 @@
 // Pure heuristic for detecting non-English text.
 // No I/O or side effects (Date.now() is used only for perf timing).
 
-const { stripEmoji, simpleStem } = require('./text.js');
+const { stripEmoji, stripUrls, simpleStem } = require('./text.js');
 const { HIGH_FREQ_WORDS } = require('./englishHighFreq.js');
 const {
     ENGLISH_COVERAGE_SKIP,
@@ -19,7 +19,7 @@ const {
 function detectNonEnglish(msg) {
     const t0 = Date.now();
     const rawContent = (msg?.text || msg?.caption || '').trim();
-    const content = stripEmoji(rawContent);
+    const content = stripUrls(stripEmoji(rawContent));
     const length = content.length;
 
     if (!content) {
