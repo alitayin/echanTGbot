@@ -16,6 +16,8 @@ const { NOTIFICATION_GROUP_ID } = require('../../../config/config.js');
 const { sendPromptMessage } = require('../../infrastructure/telegram/promptMessenger.js');
 
 const OORAH_TOKEN_ID = resolveTokenAlias('oorah');
+const SALUTE_EMOJI = '🫡';
+const inFlightCompletions = new Set();
 
 /**
  * Handle /mission command (admin only, group only)
@@ -51,7 +53,7 @@ async function handleMissionCommand(msg, bot) {
             `🎯 Mission ID: ${mission.id}\n` +
             `📝 Description: ${mission.description}\n` +
             `🎁 Reward: 1 OORAH\n\n` +
-            `💡 To complete this mission, reply to this message with ✅ or "done"`;
+            `💡 To complete this mission, react to this message with 🫡`;
 
         const sentMessage = await bot.sendMessage(msg.chat.id, responseText, {
             reply_to_message_id: msg.message_id
@@ -100,25 +102,60 @@ async function handleMissionCompletion(msg, bot) {
         return;
     }
 
-    const userId = msg.from.id;
-    const username = msg.from.username || msg.from.first_name || 'unknown';
+    await processMissionCompletion(mission, msg.from, bot, (text) =>
+        sendPromptMessage(bot, msg.chat.id, text, { reply_to_message_id: msg.message_id })
+    );
+}
+
+/**
+ * Handle a salute reaction on a mission message
+ * @param {object} reaction - Telegram message_reaction update
+ * @param {object} bot - Telegram bot instance
+ */
+async function handleMissionReaction(reaction, bot) {
+    const user = reaction?.user;
+    if (!user || user.is_bot) return;
+
+    const added = (reaction.new_reaction || []).some((r) => r.type === 'emoji' && r.emoji === SALUTE_EMOJI);
+    const alreadyHadSalute = (reaction.old_reaction || []).some((r) => r.type === 'emoji' && r.emoji === SALUTE_EMOJI);
+    if (!added || alreadyHadSalute) return;
+
+    const mission = await getMissionByMessageId(reaction.chat.id, reaction.message_id);
+    if (!mission) return;
+
+    // A reaction has no message to reply to, so feedback goes to the user's DMs
+    await processMissionCompletion(mission, user, bot, async (text) => {
+        try {
+            await bot.sendMessage(user.id, text);
+        } catch (error) {
+            console.log(`Could not send DM to user ${user.id}: ${error.message}`);
+        }
+    });
+}
+
+async function processMissionCompletion(mission, user, bot, notify) {
+    const userId = user.id;
+    const username = user.username || user.first_name || 'unknown';
+
+    // Guards against a reaction and a reply racing past the duplicate check
+    const lockKey = `${mission.id}:${userId}`;
+    if (inFlightCompletions.has(lockKey)) return;
+    inFlightCompletions.add(lockKey);
 
     try {
         const alreadyCompleted = await hasUserCompletedMission(mission.id, userId);
         if (alreadyCompleted) {
             console.log(`⚠️ User @${username} already completed mission ${mission.id}`);
-            await sendPromptMessage(bot, msg.chat.id,
-                `⚠️ @${username}, you have already completed mission ${mission.id}. Each mission can only be completed once per user.`,
-                { reply_to_message_id: msg.message_id }
+            await notify(
+                `⚠️ @${username}, you have already completed mission ${mission.id}. Each mission can only be completed once per user.`
             );
             return;
         }
 
         const addressData = await getUserAddress(userId);
         if (!addressData) {
-            await sendPromptMessage(bot, msg.chat.id,
-                `❌ @${username}, you need to register first!\n\nPlease use /signup <address> to register your eCash address before completing missions.`,
-                { reply_to_message_id: msg.message_id }
+            await notify(
+                `❌ @${username}, you need to register first!\n\nPlease use /signup <address> to register your eCash address before completing missions.`
             );
             return;
         }
@@ -177,6 +214,8 @@ async function handleMissionCompletion(msg, bot) {
         }
     } catch (error) {
         console.error('Failed to process mission completion:', error);
+    } finally {
+        inFlightCompletions.delete(lockKey);
     }
 }
 
@@ -326,6 +365,7 @@ async function handleDeleteMissionCommand(msg, bot) {
 module.exports = {
     handleMissionCommand,
     handleMissionCompletion,
+    handleMissionReaction,
     handleShowMissionCommand,
     handleDeleteMissionCommand
 };
