@@ -14,6 +14,30 @@ const { sendPromptMessage } = require('../../infrastructure/telegram/promptMesse
 // key: `${chatId}__${userId}__${commandName}`, value: { commandName, messageContent, photoBuffer, photoMetadata, username, expiresAt }
 const pendingOverwrites = new Map();
 
+// Moderation callbacks act on one specific message, so they must not be cloned into stored posts.
+const NON_COPYABLE_CALLBACK_PREFIXES = ['whitelist_', 'spam_action:', 'msg_'];
+
+function extractCopyableKeyboard(replyMarkup) {
+    const rows = replyMarkup?.inline_keyboard;
+    if (!Array.isArray(rows)) {
+        return null;
+    }
+
+    const copied = rows
+        .map((row) => (Array.isArray(row) ? row : [])
+            .filter((button) => !(typeof button?.callback_data === 'string'
+                && NON_COPYABLE_CALLBACK_PREFIXES.some((prefix) => button.callback_data.startsWith(prefix))))
+            .map((button) => ({ ...button })))
+        .filter((row) => row.length > 0);
+
+    return copied.length > 0 ? { inline_keyboard: copied } : null;
+}
+
+function describeButtons(replyMarkup) {
+    const count = (replyMarkup?.inline_keyboard || []).reduce((total, row) => total + row.length, 0);
+    return count > 0 ? `\n🔘 Buttons: ${count}` : '';
+}
+
 function parseTimeString(timeStr) {
     const match = timeStr.match(/^([\d.]+)h$/i);
     if (!match) {
@@ -48,6 +72,7 @@ async function handleMessageCommand(msg, bot) {
         }
 
         const messageToSave = msg.reply_to_message.text || msg.reply_to_message.caption || '';
+        const replyMarkup = extractCopyableKeyboard(msg.reply_to_message.reply_markup);
         
         // Extract and download photo if present
         let photoBuffer = null;
@@ -98,7 +123,7 @@ async function handleMessageCommand(msg, bot) {
                 return;
             }
 
-            const success = await saveScheduledMessage(commandName, messageToSave, msg.chat.id, intervalMs, username, photoBuffer, photoMetadata);
+            const success = await saveScheduledMessage(commandName, messageToSave, msg.chat.id, intervalMs, username, photoBuffer, photoMetadata, replyMarkup);
 
             if (success) {
                 const hours = intervalMs / (60 * 60 * 1000);
@@ -107,7 +132,7 @@ async function handleMessageCommand(msg, bot) {
                     ? `${photoBuffer ? '🖼️ Photo' : ''}${messageToSave ? ' + ' + messageToSave.substring(0, 30) : ''}${messageToSave.length > 30 ? '...' : ''}`
                     : `${messageToSave.substring(0, 50)}${messageToSave.length > 50 ? '...' : ''}`;
                 await sendPromptMessage(bot, msg.chat.id, 
-                    `⏰ Repeating message scheduled: "${commandName}"\n\n🔄 Repeats every ${hours}h\n⏱️ First send: ${firstSendTime}\n\n📝 Preview: ${contentPreview}\n\n💡 Use /stopmessage ${commandName} to stop`
+                    `⏰ Repeating message scheduled: "${commandName}"\n\n🔄 Repeats every ${hours}h\n⏱️ First send: ${firstSendTime}\n\n📝 Preview: ${contentPreview}${describeButtons(replyMarkup)}\n\n💡 Use /stopmessage ${commandName} to stop`
                 );
             } else {
                 await sendPromptMessage(bot, msg.chat.id, '❌ Failed to schedule message. Please try again.');
@@ -124,6 +149,7 @@ async function handleMessageCommand(msg, bot) {
                 messageContent: messageToSave,
                 photoBuffer,
                 photoMetadata,
+                replyMarkup,
                 username,
                 expiresAt: Date.now() + 5 * 60 * 1000,
             });
@@ -141,14 +167,14 @@ async function handleMessageCommand(msg, bot) {
             return;
         }
 
-        const success = await saveMessage(commandName, messageToSave, username, photoBuffer, photoMetadata);
+        const success = await saveMessage(commandName, messageToSave, username, photoBuffer, photoMetadata, replyMarkup);
 
         if (success) {
             const contentPreview = photoBuffer 
                 ? `${photoBuffer ? '🖼️ Photo' : ''}${messageToSave ? ' + ' + messageToSave.substring(0, 30) : ''}${messageToSave.length > 30 ? '...' : ''}`
                 : `${messageToSave.substring(0, 50)}${messageToSave.length > 50 ? '...' : ''}`;
             await sendPromptMessage(bot, msg.chat.id, 
-                `✅ Message saved with command: "${commandName}"\n\n📝 Preview: ${contentPreview}`
+                `✅ Message saved with command: "${commandName}"\n\n📝 Preview: ${contentPreview}${describeButtons(replyMarkup)}`
             );
         } else {
             await sendPromptMessage(bot, msg.chat.id, '❌ Failed to save message. Please try again.');
@@ -351,7 +377,8 @@ async function handleMessageCallback(query, bot) {
                     pending.messageContent,
                     pending.username,
                     pending.photoBuffer,
-                    pending.photoMetadata
+                    pending.photoMetadata,
+                    pending.replyMarkup
                 );
                 pendingOverwrites.delete(pendingKey);
 
@@ -415,7 +442,7 @@ async function handleStoredMessageCommand(msg, bot, commandName, timeParam = nul
             const photoBuffer = photoData ? Buffer.from(photoData.buffer, 'base64') : null;
             const photoMetadata = photoData ? photoData.metadata : null;
             
-            const success = await saveScheduledMessage(commandName, messageData.messageContent, msg.chat.id, intervalMs, username, photoBuffer, photoMetadata);
+            const success = await saveScheduledMessage(commandName, messageData.messageContent, msg.chat.id, intervalMs, username, photoBuffer, photoMetadata, messageData.replyMarkup || null);
 
             if (success) {
                 const hours = intervalMs / (60 * 60 * 1000);
@@ -438,12 +465,14 @@ async function handleStoredMessageCommand(msg, bot, commandName, timeParam = nul
             const photoBuffer = Buffer.from(photoData.buffer, 'base64');
             await bot.sendPhoto(msg.chat.id, photoBuffer, {
                 caption: messageData.messageContent || undefined,
-                reply_to_message_id: msg.message_id
+                reply_to_message_id: msg.message_id,
+                reply_markup: messageData.replyMarkup || undefined
             });
         } else {
             // Send text
             await bot.sendMessage(msg.chat.id, messageData.messageContent, {
-                reply_to_message_id: msg.message_id
+                reply_to_message_id: msg.message_id,
+                reply_markup: messageData.replyMarkup || undefined
             });
         }
 
@@ -542,6 +571,7 @@ module.exports = {
     handleStopMessageCommand,
     handleListScheduledCommand,
     checkStoredMessageExists,
-    clearPendingOverwrites
+    clearPendingOverwrites,
+    extractCopyableKeyboard
 };
 

@@ -37,7 +37,8 @@ import {
     handleMessageCommand,
     handleMessageCallback,
     handleDeleteMessageCommand,
-    clearPendingOverwrites
+    clearPendingOverwrites,
+    extractCopyableKeyboard
 } from '../../../src/application/usecases/messageHandler.js';
 
 // ---------------------------------------------------------------------------
@@ -352,5 +353,19 @@ describe('handleDeleteMessageCommand', () => {
         const bot = makeBot();
         await handleDeleteMessageCommand(makeMsg('/deletemessage greet'), bot);
         expect(bot.sendMessage).toHaveBeenCalled();
+    });
+});
+
+describe('inline keyboard copying', () => {
+    it('drops one-off moderation buttons and empty rows', () => {
+        const result = extractCopyableKeyboard({
+            inline_keyboard: [
+                [{ text: 'Ban', callback_data: 'spam_action:ban:1' }, { text: 'Keep', callback_data: 'whitelist_1' }],
+                [{ text: 'Site', url: 'https://example.com' }],
+            ],
+        });
+        expect(result).toEqual({ inline_keyboard: [[{ text: 'Site', url: 'https://example.com' }]] });
+        expect(extractCopyableKeyboard({ inline_keyboard: [[{ text: 'x', callback_data: 'msg_cancel' }]] })).toBeNull();
+        expect(extractCopyableKeyboard(undefined)).toBeNull();
     });
 });

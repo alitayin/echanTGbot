@@ -49,16 +49,18 @@ class MessageScheduler {
                     const messageType = msgData.messageType || 'text';
                     
                     // Send based on message type
+                    const replyMarkup = msgData.replyMarkup || undefined;
                     let sent;
                     if (messageType === 'photo' || messageType === 'photo_with_caption') {
                         // Send photo from buffer with optional caption
                         const photoBuffer = Buffer.from(msgData.photo.buffer, 'base64');
                         sent = await this.bot.sendPhoto(msgData.chatId, photoBuffer, {
-                            caption: msgData.messageContent || undefined
+                            caption: msgData.messageContent || undefined,
+                            reply_markup: replyMarkup
                         });
                     } else {
                         // Send text message
-                        sent = await this.bot.sendMessage(msgData.chatId, msgData.messageContent);
+                        sent = await this.bot.sendMessage(msgData.chatId, msgData.messageContent, replyMarkup ? { reply_markup: replyMarkup } : undefined);
                     }
                     
                     console.log(`✅ Sent scheduled message (${messageType}): "${msgData.commandName}" to chat ${msgData.chatId}`);

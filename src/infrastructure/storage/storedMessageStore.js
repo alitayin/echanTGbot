@@ -11,9 +11,10 @@ const db = createLevelStore(dbPath, { valueEncoding: 'json' });
  * @param {string} savedBy - Username who saved the message
  * @param {Buffer} photoBuffer - Optional photo buffer data
  * @param {Object} photoMetadata - Optional photo metadata { fileSize, width, height }
+ * @param {Object} replyMarkup - Optional inline keyboard { inline_keyboard } to re-send with the message
  * @returns {Promise<boolean>}
  */
-async function saveMessage(commandName, messageContent, savedBy, photoBuffer = null, photoMetadata = null) {
+async function saveMessage(commandName, messageContent, savedBy, photoBuffer = null, photoMetadata = null, replyMarkup = null) {
     try {
         const normalizedCommandName = commandName.toLowerCase().trim();
         const key = `message:${normalizedCommandName}`;
@@ -32,6 +33,7 @@ async function saveMessage(commandName, messageContent, savedBy, photoBuffer = n
                 buffer: photoBuffer.toString('base64'), 
                 metadata: photoMetadata
             } : null,
+            replyMarkup,
             savedBy,
             savedAt: new Date().toISOString()
         };
@@ -131,7 +133,7 @@ async function messageExists(commandName) {
     }
 }
 
-async function saveScheduledMessage(commandName, messageContent, chatId, intervalMs, savedBy, photoBuffer = null, photoMetadata = null) {
+async function saveScheduledMessage(commandName, messageContent, chatId, intervalMs, savedBy, photoBuffer = null, photoMetadata = null, replyMarkup = null) {
     try {
         const normalizedCommandName = commandName.toLowerCase().trim();
         const key = `scheduled:${normalizedCommandName}`;
@@ -151,6 +153,7 @@ async function saveScheduledMessage(commandName, messageContent, chatId, interva
                 buffer: photoBuffer.toString('base64'), // Store as base64 string
                 metadata: photoMetadata
             } : null,
+            replyMarkup,
             chatId,
             intervalMs,
             nextSendTime,

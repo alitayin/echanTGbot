@@ -54,4 +54,23 @@ describe('MessageScheduler', () => {
         await new MessageScheduler(bot).checkAndSendMessages();
         expect(bot.deleteMessage).not.toHaveBeenCalled();
     });
+
+    it('re-sends the stored inline keyboard with each occurrence', async () => {
+        const replyMarkup = { inline_keyboard: [[{ text: 'Site', url: 'https://example.com' }]] };
+        store.getDueScheduledMessages.mockResolvedValue([due({ replyMarkup })]);
+        await new MessageScheduler(bot).checkAndSendMessages();
+        expect(bot.sendMessage).toHaveBeenCalledWith(-1, 'hi', { reply_markup: replyMarkup });
+    });
+
+    it('attaches the keyboard to photo posts', async () => {
+        const replyMarkup = { inline_keyboard: [[{ text: 'Site', url: 'https://example.com' }]] };
+        bot.sendPhoto.mockResolvedValue({ message_id: 201 });
+        store.getDueScheduledMessages.mockResolvedValue([due({
+            messageType: 'photo_with_caption',
+            photo: { buffer: Buffer.from('x').toString('base64') },
+            replyMarkup
+        })]);
+        await new MessageScheduler(bot).checkAndSendMessages();
+        expect(bot.sendPhoto).toHaveBeenCalledWith(-1, expect.any(Buffer), { caption: 'hi', reply_markup: replyMarkup });
+    });
 });
