@@ -33,7 +33,9 @@ const { isRecurringMessage } = require('../infrastructure/storage/storedMessageS
 const {
     isTranslateCommand,
     handleTrustedAutoTranslation,
-    handleTranslateCommand
+    handleTranslateCommand,
+    isInlineTranslateCommand,
+    handleInlineTranslateCommand
 } = require('../application/usecases/translationHandler.js');
 const { getHelpMenu, helpMenuData } = require('./views/helpMenuData.js');
 const { handleHelpMenuCallback } = require('./routes/helpMenuCallback.js');
@@ -163,6 +165,11 @@ function registerRoutes(bot) {
                 await handleTranslateCommand(msg, bot);
                 handledCommands.add(msg);
                 return;
+            }
+            if (isInlineTranslateCommand(msg)) {
+                await handleInlineTranslateCommand(msg, bot);
+                handledCommands.add(msg);
+                return STOP_MESSAGE_PIPELINE;
             }
             if (await commandRouter.handleMessage(msg, bot)) {
                 handledCommands.add(msg);

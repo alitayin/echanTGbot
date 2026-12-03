@@ -18,6 +18,23 @@ function isTranslateCommand(msg) {
   return new RegExp(`^/translate${botSuffix}(?:\\s|$)`, 'i').test(text);
 }
 
+// Matches "/translate <language>" anywhere except at the start (reserved for reply translation).
+function getInlineTranslateMatch(msg) {
+  const text = String(msg?.text || msg?.caption || '');
+  if (isTranslateCommand(msg)) return null;
+  const botSuffix = BOT_USERNAME ? `(?:@${BOT_USERNAME})?` : '';
+  const match = new RegExp(`(?<=^|\\s)/translate${botSuffix}\\s+([^\\s/]+)`, 'i').exec(text);
+  if (!match || match.index === 0) return null;
+  const language = match[1].replace(/[.,;:!?)\]]+$/, '');
+  if (!language) return null;
+  const sourceText = (text.slice(0, match.index) + text.slice(match.index + match[0].length)).trim();
+  return sourceText ? { language, sourceText } : null;
+}
+
+function isInlineTranslateCommand(msg) {
+  return Boolean(getInlineTranslateMatch(msg));
+}
+
 async function isTrustedTranslationUser(msg, dependencies = {}) {
   const allowedUsers = dependencies.allowedUsers || ALLOWED_USERS;
   const checkTrusted = dependencies.isUserTrusted || isUserTrusted;
@@ -100,7 +117,38 @@ async function handleTranslateCommand(msg, bot, dependencies = {}) {
   return true;
 }
 
+async function handleInlineTranslateCommand(msg, bot, dependencies = {}) {
+  const runTranslation = dependencies.translateText || translateText;
+  const saveTranslationLink = dependencies.recordTranslationLink || recordTranslationLink;
+  const sendPrompt = dependencies.sendPromptMessage || sendPromptMessage;
+  const match = getInlineTranslateMatch(msg);
+  if (!match) return false;
+  if (!await isTrustedTranslationUser(msg, dependencies)) {
+    await sendPrompt(bot, msg.chat.id, 'Translation is available to trusted users only.', {
+      reply_to_message_id: msg.message_id,
+    });
+    return true;
+  }
+
+  try {
+    const translatedText = await runTranslation(match.sourceText, match.language, msg.from.id);
+    if (!translatedText) throw new Error('Empty translation response');
+    const sent = await bot.sendMessage(msg.chat.id, `🔄 Translation: ${translatedText}`, {
+      reply_to_message_id: msg.message_id,
+    });
+    await saveTranslationLink(msg.chat.id, msg.message_id, sent?.message_id);
+  } catch (error) {
+    console.error('Inline translate failed:', error.message || error);
+    await sendPrompt(bot, msg.chat.id, 'Translation failed. Please try again later.', {
+      reply_to_message_id: msg.message_id,
+    });
+  }
+  return true;
+}
+
 module.exports = {
+  isInlineTranslateCommand,
+  handleInlineTranslateCommand,
   isTranslateCommand,
   isTrustedTranslationUser,
   handleTrustedAutoTranslation,

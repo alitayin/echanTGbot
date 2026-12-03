@@ -14,7 +14,7 @@ async function translateText(text, targetLanguage, userId, { skipIfEnglish = fal
   const skipRule = skipIfEnglish
     ? ` If the text is already in ${language}, output exactly ${ALREADY_ENGLISH} and nothing else.`
     : '';
-  const translationQuery = `Translate the following text to ${language}. Output only the translation.${skipRule}\n\n${query}`;
+  const translationQuery = `Translate the following text to ${language}. ${language} may be a natural, constructed, fictional, or playful language (e.g. Klingon, Elvish/Sindarin/Quenya, Dothraki, Esperanto, Pig Latin, Finglish); always make your best attempt and never refuse or suggest other resources. Output only the translation.${skipRule}\n\n${query}`;
   const data = await client.sendTextRequest(translationQuery, userId, '');
   return String(data?.answer || '').trim();
 }

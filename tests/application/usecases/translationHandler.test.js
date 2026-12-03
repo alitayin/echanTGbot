@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+    handleInlineTranslateCommand,
+    isInlineTranslateCommand,
     handleTranslateCommand,
     handleTrustedAutoTranslation,
 } from '../../../src/application/usecases/translationHandler.js';
@@ -68,5 +70,23 @@ describe('trusted translation', () => {
             reply_to_message_id: 5,
         });
         expect(dependencies.recordTranslationLink).toHaveBeenCalledWith(7, 5, 30);
+    });
+});
+
+describe('inline translate command', () => {
+    it('detects /translate mid-body but not at the start', () => {
+        expect(isInlineTranslateCommand(makeMessage({ text: 'hello there /translate Spanish' }))).toBe(true);
+        expect(isInlineTranslateCommand(makeMessage({ text: '/translate Spanish' }))).toBe(false);
+        expect(isInlineTranslateCommand(makeMessage({ text: 'hello /translate' }))).toBe(false);
+    });
+
+    it('translates the body without the command into the language', async () => {
+        dependencies.isUserTrusted.mockResolvedValue(true);
+        const bot = { sendMessage: vi.fn().mockResolvedValue({ message_id: 55 }) };
+        const msg = makeMessage({ text: 'echan good morning /translate Spanish please' });
+
+        expect(await handleInlineTranslateCommand(msg, bot, dependencies)).toBe(true);
+        expect(dependencies.translateText).toHaveBeenCalledWith('echan good morning  please', 'Spanish', 7);
+        expect(bot.sendMessage).toHaveBeenCalledWith(-1001, '🔄 Translation: hello', { reply_to_message_id: 10 });
     });
 });
