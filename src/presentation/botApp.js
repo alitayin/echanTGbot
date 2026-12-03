@@ -4,7 +4,6 @@ const { registerRoutes } = require('./router.js');
 const { MessageScheduler } = require('../application/services/messageScheduler.js');
 const { startRewardScheduler } = require('../application/services/missionRewardScheduler.js');
 const { startWeeklyExportScheduler } = require('../application/services/dataExportScheduler.js');
-const { GithubVersionChecker } = require('../application/services/githubVersionChecker.js');
 const { getProtectionState } = require('../infrastructure/storage/protectionState.js');
 
 // Telegram's default update types plus message_reaction, which must be requested explicitly
@@ -62,9 +61,6 @@ async function createBotApp() {
 
     // Start weekly data export scheduler
     startWeeklyExportScheduler(bot);
-
-    // Start GitHub version update checker
-    new GithubVersionChecker(bot).start();
 
     console.log('Bot is running...');
     return bot;
